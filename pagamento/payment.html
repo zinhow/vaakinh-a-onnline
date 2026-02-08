@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagamento PIX</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<!-- 🔒 SEU CSS ORIGINAL — SEM ALTERAÇÃO -->
+<style>
+/* (mantido exatamente como você mandou) */
+body { margin:0; padding:0; font-family:'Inter',sans-serif; background:#f5f5f5 }
+.container { max-width:600px; margin:0 auto; padding:20px }
+.pix-payment-page { background:#fff; border-radius:12px; padding:24px; box-shadow:0 2px 10px rgba(0,0,0,.05) }
+.pix-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid #eee }
+.vakinha-logo { font-size:24px; font-weight:700 }
+.secure-badge { display:flex; align-items:center; color:#4CAF50; background:#f0f9f0; padding:5px 10px; border-radius:20px }
+.quase-la { text-align:center; font-size:24px; font-weight:700; margin-bottom:16px }
+.pix-message { background:#f0f8ff; padding:16px; border-radius:8px; text-align:center }
+.error-message { background:#fff3f3; padding:16px; border-radius:8px; color:#c00 }
+.pix-value { text-align:center; font-size:18px; font-weight:600; margin-bottom:24px }
+.qr-code-container { background:#f9f9f9; padding:16px; border-radius:8px; display:flex; justify-content:center }
+#qrcode { width:200px; height:200px; background:#fff; display:flex; align-items:center; justify-content:center }
+.pix-code { width:100%; height:80px; padding:12px; border-radius:8px; resize:none }
+.copy-button-large { width:100%; background:#00a859; color:#fff; padding:16px; border-radius:8px; font-weight:600; cursor:pointer }
+.timer { text-align:center; font-size:24px; font-weight:700; color:#ff3b30 }
+</style>
+</head>
+
+<body>
+<div class="container">
+<div class="pix-payment-page">
+
+<div class="pix-header">
+  <div class="vakinha-logo">PIX Payment</div>
+  <div class="secure-badge">
+    <i class="fas fa-lock"></i>&nbsp;Ambiente seguro
+  </div>
+</div>
+
+<div id="errorBox" class="error-message" style="display:none"></div>
+
+<h2 class="quase-la">Doação 100% Segura!</h2>
+
+<div class="pix-message">
+<p>Sua ajuda significa o mundo para a Jô! Obrigado por fazer parte dessa corrente do bem. ❤️</p>
+</div>
+
+<div class="pix-value">
+Valor: R$ <span id="pixValue">0,00</span>
+</div>
+
+<div class="qr-code-container">
+<div id="qrcode">Gerando QR Code…</div>
+</div>
+
+<div class="pix-code-container">
+<textarea class="pix-code" readonly id="pixCode"></textarea>
+</div>
+
+<button class="copy-button-large" id="copyBtn">
+<i class="fas fa-copy"></i> COPIAR CÓDIGO PIX
+</button>
+
+<div class="timer" id="timer">5:00</div>
+
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+<script>
+const p = new URLSearchParams(location.search);
+
+const payload = {
+  amount: Number(p.get("amount")) || 0,
+  utm_source: p.get("utm_source") || "",
+  utm_medium: p.get("utm_medium") || "",
+  utm_campaign: p.get("utm_campaign") || "",
+  utm_content: p.get("utm_content") || "",
+  utm_term: p.get("utm_term") || ""
+};
+
+fetch("https://fluxos.kodexpert.com.br/webhook/sealpay/gerar-pix", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+})
+.then(r => r.json())
+.then(j => {
+  console.log("Resposta webhook:", j);
+
+  // Pode vir como array ou objeto
+  const pix = Array.isArray(j) ? j[0] : j;
+  if (!pix) throw new Error("Resposta inválida");
+
+  const pixCode =
+    pix.pixCode ||
+    pix.pix_code ||
+    pix._rawResponse?.pix_code;
+
+  const pixQr =
+    pix._rawResponse?.pix_qr_code;
+
+  if (!pixCode) throw new Error("pixCode não encontrado");
+  if (!pixQr) throw new Error("QR Code não encontrado");
+
+  // Valor
+  document.getElementById("pixValue").innerText =
+    payload.amount.toFixed(2).replace(".", ",");
+
+  // Texto copia/cola
+  document.getElementById("pixCode").value = pixCode;
+
+  // Imagem do QR Code (base64)
+  document.getElementById("qrcode").innerHTML = `
+    <img src="${pixQr}"
+         alt="QR Code PIX"
+         style="width:200px;height:200px" />
+  `;
+})
+.catch(err => {
+  console.error(err);
+  const box = document.getElementById("errorBox");
+  box.style.display = "block";
+  box.innerText = "Erro ao gerar PIX. Atualize a página.";
+});
+
+// Copiar PIX
+document.getElementById("copyBtn").onclick = () => {
+  const el = document.getElementById("pixCode");
+  el.select();
+  el.setSelectionRange(0, 99999);
+  document.execCommand("copy");
+};
+
+// Timer 5 minutos
+let t = 300;
+setInterval(() => {
+  if (t <= 0) return;
+  const m = Math.floor(t / 60);
+  const s = t % 60;
+  document.getElementById("timer").innerText =
+    `${m}:${s < 10 ? "0" : ""}${s}`;
+  t--;
+}, 1000);
+</script>
+
+
+
+</body>
+</html>
